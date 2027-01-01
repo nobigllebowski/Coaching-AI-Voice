@@ -20,16 +20,15 @@ Configure secrets in the AI Studio / Cloud Run environment, not in source files:
 
 Never put `GEMINI_API_KEY` in React code, Vite-prefixed variables, or committed files.
 
-## 3. Firebase
+## 3. Firebase — keep the existing project for this working copy
 
-The repository currently contains the Firebase client configuration copied from the source project. It points to the same Firebase project and Firestore database as the original application.
+This repository is a working copy of the existing application, not a separate production environment. **Keep the Firebase configuration currently committed in `firebase-applet-config.json` unchanged for now.** It intentionally points to the same Firebase project and Firestore database as the original Coaching-ai application.
 
-Choose deliberately:
+This preserves continuity for existing Google sign-in accounts and learning data. Do not create a new Firebase project, replace the client configuration, change the Firestore database ID, or publish different Firestore rules as part of this iteration.
 
-- **Keep the same Firebase project** if the new app is intended to continue using the existing accounts and learning data.
-- **Create a separate Firebase project** if this is intended to be an independent product or test environment. Replace `firebase-applet-config.json`, configure Google sign-in and authorized domains, publish the matching `firestore.rules`, and set the new `FIREBASE_PROJECT_ID`.
+Before deploying this copy, verify that the existing Firebase project's authorized domains include the new hosting domain. Keep the existing Firestore security rules and confirm that user-owned records remain scoped to the authenticated UID and language profile. A second Firebase project should be introduced only as a separately planned migration with an explicit data/identity strategy.
 
-Do not deploy with a new Firebase client config and old Firestore rules. Confirm that user-owned records remain isolated by authenticated UID and language profile.
+The Firebase client configuration contains public client identifiers; it must not be treated as a server secret. Keep `GEMINI_API_KEY` and any service-account credentials exclusively in the hosting environment's secret manager.
 
 ## 4. Validate before publishing
 
