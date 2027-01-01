@@ -10,6 +10,7 @@ import {
   getLanguageDefinition,
 } from './src/config/languages.ts';
 import { requireFirebaseAuth } from './server/firebaseAuth.ts';
+import { createUserRateLimitMiddleware } from './server/requestRateLimit.ts';
 import {
   INPUT_SAMPLE_RATE,
   LIVE_MODEL,
@@ -68,6 +69,13 @@ app.use((_req, res, next) => {
   next();
 });
 
+// Per-user limits protect paid Gemini endpoints from accidental or abusive request bursts.
+// These are per-process safeguards; use a shared quota store for multi-instance hard limits.
+const prepareSessionRateLimit = createUserRateLimitMiddleware(8, 60_000);
+const analyzeSessionRateLimit = createUserRateLimitMiddleware(5, 60_000);
+const generateRecallRateLimit = createUserRateLimitMiddleware(12, 60_000);
+const evaluateRecallRateLimit = createUserRateLimitMiddleware(30, 60_000);
+
 app.get('/api/health', (_req, res) => {
   res.json({
     status: 'ok',
@@ -121,7 +129,7 @@ app.post('/api/coach/live-config', requireFirebaseAuth, (req, res) => {
   });
 });
 
-app.post('/api/coach/prepare-session', requireFirebaseAuth, async (req, res) => {
+app.post('/api/coach/prepare-session', requireFirebaseAuth, prepareSessionRateLimit, async (req, res) => {
   const parsed = prepareSessionSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: 'Invalid session preparation request' });
@@ -146,7 +154,7 @@ app.post('/api/coach/prepare-session', requireFirebaseAuth, async (req, res) => 
   }
 });
 
-app.post('/api/coach/analyze-session', requireFirebaseAuth, async (req, res) => {
+app.post('/api/coach/analyze-session', requireFirebaseAuth, analyzeSessionRateLimit, async (req, res) => {
   const parsed = analyzeSessionSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: 'Invalid session analysis payload' });
@@ -165,7 +173,7 @@ app.post('/api/coach/analyze-session', requireFirebaseAuth, async (req, res) => 
   }
 });
 
-app.post('/api/coach/generate-recall', requireFirebaseAuth, async (req, res) => {
+app.post('/api/coach/generate-recall', requireFirebaseAuth, generateRecallRateLimit, async (req, res) => {
   const parsed = generateRecallSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: 'Invalid active recall generation request' });
@@ -184,7 +192,7 @@ app.post('/api/coach/generate-recall', requireFirebaseAuth, async (req, res) => 
   }
 });
 
-app.post('/api/coach/evaluate-recall', requireFirebaseAuth, async (req, res) => {
+app.post('/api/coach/evaluate-recall', requireFirebaseAuth, evaluateRecallRateLimit, async (req, res) => {
   const parsed = evaluateRecallSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: 'Invalid active recall evaluation payload' });
