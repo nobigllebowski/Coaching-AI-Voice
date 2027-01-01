@@ -954,19 +954,6 @@ export function useGeminiLiveSession({
     interruptAiLocally(true);
   }, [interruptAiLocally]);
 
-  const sendTextTurn = useCallback(
-    (text: string) => {
-      const clean = text.trim();
-      if (!clean || !wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) return;
-      if (isAiSpeakingRef.current) {
-        interruptAiLocally(false);
-      }
-      appendTranscriptDelta('user', clean, true);
-      wsRef.current.send(JSON.stringify({ type: 'text_message', text: clean }));
-    },
-    [appendTranscriptDelta, interruptAiLocally],
-  );
-
   // Keep English and Romanian live sessions strictly isolated if the active language changes.
   const prevLangRef = useRef(profile.languageCode);
   useEffect(() => {
@@ -1097,6 +1084,5 @@ export function useGeminiLiveSession({
     endSession,
     toggleMute,
     interruptAi,
-    sendTextTurn,
   };
 }
