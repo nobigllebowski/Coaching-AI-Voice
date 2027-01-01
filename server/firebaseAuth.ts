@@ -189,7 +189,13 @@ export async function verifyFirebaseIdToken(idToken: string): Promise<VerifiedFi
   if (typeof payload.exp !== 'number' || payload.exp <= nowSec - skewSec) {
     throw new Error('Auth token expired');
   }
-  if (typeof payload.iat !== 'number' || payload.iat > nowSec + skewSec) {
+  if (
+    typeof payload.iat !== 'number' ||
+    !Number.isFinite(payload.iat) ||
+    payload.iat > nowSec + skewSec ||
+    payload.exp <= payload.iat ||
+    payload.exp - payload.iat > 3600 + skewSec
+  ) {
     throw new Error('Auth token issued-at invalid');
   }
   if (
