@@ -47,6 +47,10 @@ Production build теперь сначала запускает TypeScript-пр�
 
 **Важно о Firebase:** `firebase-applet-config.json` перенесён из исходного приложения и пока указывает на тот же Firebase project. Поэтому две версии приложения могут использовать одну и ту же Firebase Authentication и Firestore базу. Если нужна полностью независимая копия, сначала создай отдельный Firebase project, замени клиентскую конфигурацию, настрой Authentication, опубликуй Firestore Rules и укажи новый `FIREBASE_PROJECT_ID` в секретах хостинга.
 
+## Развёртывание в Google AI Studio
+
+Подробная инструкция: [docs/AI_STUDIO_DEPLOYMENT.md](docs/AI_STUDIO_DEPLOYMENT.md).
+
 ## Перед публикацией
 
 1. Настроить Gemini API key и Firebase secrets в окружении хостинга.
