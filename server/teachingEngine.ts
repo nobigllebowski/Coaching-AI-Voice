@@ -408,6 +408,26 @@ export const analyzeSessionSchema = z.object({
   existingMemoryNotes: z.array(z.string().max(240)).max(10).default([]),
 });
 
+/**
+ * Session post-analysis currently receives transcript text, not the original audio.
+ * Do not persist acoustic pronunciation judgments from text-only evidence. Also
+ * require a minimally useful sample before changing long-term grammar skill estimates.
+ */
+export function filterTranscriptOnlyAssessments<T extends {
+  errors: Array<{ category: string }>;
+  skillUpdates: Array<{ domain: string }>;
+}>(assessment: T, sessionSignalSufficient: boolean): T {
+  return {
+    ...assessment,
+    errors: assessment.errors.filter((error) => error.category !== 'pronunciation'),
+    skillUpdates: assessment.skillUpdates.filter(
+      (skill) =>
+        skill.domain !== 'pronunciation' &&
+        (skill.domain !== 'grammar' || sessionSignalSufficient),
+    ),
+  };
+}
+
 export async function analyzeSessionWithGemini(
   ai: GoogleGenAI,
   input: z.infer<typeof analyzeSessionSchema>,
@@ -454,7 +474,9 @@ export async function analyzeSessionWithGemini(
       `You are a rigorous, fair, empathetic senior linguist analyzing a ${langDef.variantLabels.en} speaking session for a persistent adaptive learning system.`,
       `Write summary, strengths, nextFocus, error explanations, vocabulary translations, skill update notes, nextObjectives[].title, and memory notes in ${explanationName}.`,
       'Write followUpQuestion, vocabulary terms, example sentences, and correctedText strictly in the target language.',
-      'CRITICAL ANTI-HALLUCINATION RULE: Only flag genuine errors in grammar, vocabulary, pronunciation (when clearly evidenced by transcript), word_order, or naturalness. NEVER invent mistakes. NEVER mark valid synonyms, contractions, colloquial phrasing, or acceptable alternative expressions as errors. If the learner spoke cleanly with no real errors, return an empty errors array [] and praise their accuracy in strengths.',
+      'CRITICAL ANTI-HALLUCINATION RULE: Only flag genuine errors in grammar, vocabulary, word_order, or naturalness. NEVER invent mistakes. NEVER mark valid synonyms, contractions, colloquial phrasing, or acceptable alternative expressions as errors. If the learner spoke cleanly with no real errors, return an empty errors array [] and praise their accuracy in strengths.',
+      'EVIDENCE LIMIT: This post-session analysis receives transcript text, not the original audio waveform. Do NOT assess pronunciation, accent, phoneme accuracy, or speech sounds from transcript text. Return no pronunciation errors and no pronunciation skill updates; these require a separate audio-based assessment.',
+      'LONGITUDINAL SKILL EVIDENCE: Do not update grammar skill confidence from a very short or low-signal session. When there are fewer than 3 learner turns or insufficient learner speech, leave skillUpdates empty.',
       'CEFR CAUTION: estimatedLevel is ONLY a preliminary single-session signal for longitudinal aggregation — never declare a permanent CEFR level jump from one short conversation.',
       'Track PASSIVE vs ACTIVE vocabulary strictly: activeVocabulary = meaningful target-language words/phrases the LEARNER actually produced; passiveVocabulary = useful target-language words/phrases introduced by the COACH that the learner has not yet produced.',
       'Populate vocabularyUpdates ONLY for words from the existing list (or clearly practiced words in the transcript) whose mastery or passive->active status is evidenced by the transcript.',
@@ -701,11 +723,11 @@ export async function analyzeSessionWithGemini(
     ),
     learnerTalkRatioPct: computedTalkRatio,
     avgWordsPerTurn: computedAvgWords,
-    errors: (parsed.errors ?? []).slice(0, 8),
+    errors: filterTranscriptOnlyAssessments(parsed, sessionSignalSufficient).errors.slice(0, 8),
     passiveVocabulary: (parsed.passiveVocabulary ?? []).slice(0, 6),
     activeVocabulary: (parsed.activeVocabulary ?? []).slice(0, 6),
     vocabularyUpdates: (parsed.vocabularyUpdates ?? []).slice(0, 8),
-    skillUpdates: (parsed.skillUpdates ?? []).slice(0, 5).map((s) => ({
+    skillUpdates: filterTranscriptOnlyAssessments(parsed, sessionSignalSufficient).skillUpdates.slice(0, 5).map((s) => ({
       ...s,
       estimatedConfidencePct: Math.max(0, Math.min(100, Math.round(s.estimatedConfidencePct || 0))),
     })),
