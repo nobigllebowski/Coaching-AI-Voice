@@ -25,3 +25,5 @@ jobs:
         run: npm test
       - name: Typecheck and build
         run: npm run build
+      - name: Build production container
+        run: docker build --tag coaching-ai-voice:ci .
