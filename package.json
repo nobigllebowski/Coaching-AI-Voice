@@ -11,7 +11,7 @@
     "clean": "rm -rf dist server.js",
     "lint": "npm run typecheck",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test src/lib/adaptiveLearning.test.ts src/lib/pronunciationAudioBuffer.test.ts server/teachingEngine.test.ts"
+    "test": "tsx --test src/lib/adaptiveLearning.test.ts src/lib/pronunciationAudioBuffer.test.ts server/teachingEngine.test.ts server/requestRateLimit.test.ts"
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",
