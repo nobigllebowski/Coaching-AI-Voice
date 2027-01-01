@@ -788,16 +788,7 @@ export function SpeakScreen({
                         )}
                         <p className="text-xs text-[var(--ink-muted)] opacity-80">{item.hint}</p>
                       </div>
-                      {live.connectionState === 'connected' && (
-                        <button
-                          type="button"
-                          onClick={() => live.sendTextTurn(item.phrase)}
-                          className="min-h-[36px] px-3 rounded-lg border border-[var(--line)] bg-[var(--canvas)] text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface-muted)] whitespace-nowrap shrink-0"
-                          title={t.speak.sayPhraseHint}
-                        >
-                          {t.speak.sendPhraseLabel}
-                        </button>
-                      )}
+
                     </li>
                   ))}
                 </ul>
