@@ -356,7 +356,9 @@ export async function prepareAdaptiveSessionWithGemini(
 
   const raw = interaction.output_text?.trim();
   if (!raw) throw new Error('Gemini returned an empty adaptive session briefing.');
-  const parsed = JSON.parse(raw) as PreparedWarmup;
+  const parsedResult = z.object({ topicTitle: z.string().min(1).max(160), scenario: z.string().min(1).max(600), sessionObjective: z.string().max(320).optional(), focusAreas: z.array(z.string().max(180)).max(8).default([]), targetWordsToActivate: z.array(z.string().max(100)).max(10).default([]), starterPhrases: z.array(z.object({ phrase: z.string().min(1).max(240), translation: z.string().max(240), hint: z.string().max(240) })).min(1).max(3) }).safeParse(JSON.parse(raw));
+  if (!parsedResult.success) throw new Error('Gemini returned an invalid adaptive briefing.');
+  const parsed = parsedResult.data;
   return {
     ...parsed,
     focusAreas: (parsed.focusAreas ?? []).slice(0, 4),
@@ -797,7 +799,9 @@ export async function generateActiveRecallQuiz(
 
   const raw = interaction.output_text?.trim();
   if (!raw) throw new Error('Gemini returned empty recall quiz.');
-  return (JSON.parse(raw) as ActiveRecallChallenge[]).slice(0, 6);
+  const parsed = z.array(z.object({ id: z.string().min(1).max(80), sourceTerm: z.string().max(160), question: z.string().min(1).max(500), hint: z.string().max(300), expectedAnswer: z.string().min(1).max(500), acceptableAlternatives: z.array(z.string().max(300)).max(8), itemType: z.enum(['vocabulary', 'grammar', 'mistake', 'pronunciation', 'naturalness']) })).min(1).max(6).safeParse(JSON.parse(raw));
+  if (!parsed.success) throw new Error('Gemini returned an invalid recall quiz.');
+  return parsed.data;
 }
 
 export const evaluateRecallSchema = z.object({
@@ -852,7 +856,9 @@ export async function evaluateActiveRecallAnswer(
 
   const raw = interaction.output_text?.trim();
   if (!raw) throw new Error('Gemini returned empty recall evaluation.');
-  const parsed = JSON.parse(raw) as ActiveRecallEvaluation;
+  const parsedResult = z.object({ isCorrect: z.boolean(), isAlternativeAccepted: z.boolean(), qualityScore: z.number().int().min(0).max(5), feedback: z.string().min(1).max(700), betterAlternative: z.string().max(300).optional() }).safeParse(JSON.parse(raw));
+  if (!parsedResult.success) throw new Error('Gemini returned an invalid recall evaluation.');
+  const parsed = parsedResult.data;
   return {
     ...parsed,
     qualityScore: Math.max(0, Math.min(5, Math.round(parsed.qualityScore ?? 0))),
