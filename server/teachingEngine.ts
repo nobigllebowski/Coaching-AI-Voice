@@ -627,7 +627,59 @@ export async function analyzeSessionWithGemini(
 
   const raw = interaction.output_text?.trim();
   if (!raw) throw new Error('Gemini returned an empty analysis.');
-  const parsed = JSON.parse(raw) as Omit<SessionAnalysis, 'learnerTalkRatioPct' | 'avgWordsPerTurn'>;
+  const parsedResult = z.object({
+    summary: z.string().min(1).max(1600),
+    estimatedLevel: z.enum(['A0', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2']),
+    fluencyScore: z.number().finite().min(0).max(100),
+    accuracyScore: z.number().finite().min(0).max(100),
+    speakingEstimatePct: z.number().finite().min(0).max(100).optional(),
+    grammarEstimatePct: z.number().finite().min(0).max(100).optional(),
+    strengths: z.array(z.string().max(240)).max(12),
+    nextFocus: z.array(z.string().max(240)).max(12),
+    followUpQuestion: z.string().max(500),
+    errors: z.array(z.object({
+      originalText: z.string().max(500),
+      correctedText: z.string().max(500),
+      explanation: z.string().max(700),
+      category: z.enum(['grammar', 'vocabulary', 'pronunciation', 'word_order', 'naturalness']),
+      severity: z.enum(['minor', 'moderate', 'key']),
+    })).max(20),
+    passiveVocabulary: z.array(z.object({
+      term: z.string().min(1).max(120), translation: z.string().max(240),
+      pronunciationGuide: z.string().max(180), exampleSentence: z.string().max(400),
+      level: z.enum(['A0', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2']),
+    })).max(20),
+    activeVocabulary: z.array(z.object({
+      term: z.string().min(1).max(120), translation: z.string().max(240),
+      pronunciationGuide: z.string().max(180), exampleSentence: z.string().max(400),
+      level: z.enum(['A0', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2']),
+    })).max(20),
+    vocabularyUpdates: z.array(z.object({
+      term: z.string().max(120), suggestedMastery: z.enum(['new', 'learning', 'mastered']),
+      vocabType: z.enum(['passive', 'active']), reason: z.string().max(300),
+    })).max(20),
+    skillUpdates: z.array(z.object({
+      domain: z.enum(['grammar', 'pronunciation', 'speaking']), title: z.string().max(160),
+      estimatedConfidencePct: z.number().finite().min(0).max(100), note: z.string().max(300),
+    })).max(20),
+    nextObjectives: z.array(z.object({
+      title: z.string().max(200),
+      skillArea: z.enum(['speaking', 'vocabulary', 'grammar', 'pronunciation', 'review']),
+      estimatedMinutes: z.number().int().min(1).max(180),
+    })).max(10),
+    reviewCards: z.array(z.object({
+      prompt: z.string().max(300), answer: z.string().max(300),
+      itemType: z.enum(['vocabulary', 'grammar', 'mistake', 'pronunciation', 'naturalness']),
+    })).max(20),
+    memoryNotes: z.array(z.object({
+      note: z.string().max(300),
+      category: z.enum(['interest', 'preference', 'strength', 'focus_area']),
+    })).max(10),
+  }).safeParse(JSON.parse(raw));
+  if (!parsedResult.success) {
+    throw new Error('Gemini returned an invalid session analysis structure.');
+  }
+  const parsed = parsedResult.data;
 
   return {
     ...parsed,
