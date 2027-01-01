@@ -192,7 +192,12 @@ export async function verifyFirebaseIdToken(idToken: string): Promise<VerifiedFi
   if (typeof payload.iat !== 'number' || payload.iat > nowSec + skewSec) {
     throw new Error('Auth token issued-at invalid');
   }
-  if (typeof payload.auth_time === 'number' && payload.auth_time > nowSec + skewSec) {
+  if (
+    typeof payload.auth_time !== 'number' ||
+    !Number.isFinite(payload.auth_time) ||
+    payload.auth_time > nowSec + skewSec ||
+    payload.auth_time > payload.iat
+  ) {
     throw new Error('Auth time invalid');
   }
   if (payload.email_verified !== true) {
