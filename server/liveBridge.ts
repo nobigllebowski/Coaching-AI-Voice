@@ -77,10 +77,6 @@ const clientMessageSchema = z.discriminatedUnion('type', [
     type: z.literal('interrupt'),
   }),
   z.object({
-    type: z.literal('text_message'),
-    text: z.string().min(1).max(1200),
-  }),
-  z.object({
     type: z.literal('update_config'),
     config: liveConfigSchema,
   }),
@@ -640,13 +636,6 @@ export function attachLiveVoiceServer(server: http.Server, liveAi: GoogleGenAI):
             activeTurnOutputStarted = false;
             suppressUntilTurnComplete = true;
             sendJson(clientWs, { type: 'interrupted' });
-            break;
-
-          case 'text_message':
-            suppressUntilTurnComplete = false;
-            liveSession.sendRealtimeInput({
-              text: msg.text,
-            });
             break;
 
           case 'update_config': {
