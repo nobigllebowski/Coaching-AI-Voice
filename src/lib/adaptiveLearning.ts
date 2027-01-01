@@ -28,7 +28,14 @@ export function parseSessionAnalysis(raw?: string): SessionAnalysis | null {
   if (!raw) return null;
   try {
     const parsed = JSON.parse(raw) as SessionAnalysis;
-    if (parsed && typeof parsed.summary === 'string' && Array.isArray(parsed.errors)) {
+    if (
+      parsed &&
+      typeof parsed.summary === 'string' &&
+      Array.isArray(parsed.errors) &&
+      CEFR_ORDER.includes(parsed.estimatedLevel) &&
+      Number.isFinite(parsed.fluencyScore) &&
+      Number.isFinite(parsed.accuracyScore)
+    ) {
       return parsed;
     }
     return null;
@@ -37,18 +44,40 @@ export function parseSessionAnalysis(raw?: string): SessionAnalysis | null {
   }
 }
 
+function getTimestampMillis(value: unknown): number {
+  if (value instanceof Date) return value.getTime();
+  if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
+  if (typeof value === 'string') {
+    const parsed = Date.parse(value);
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+  if (value && typeof value === 'object') {
+    const timestamp = value as { toMillis?: () => number; seconds?: number; _seconds?: number };
+    if (typeof timestamp.toMillis === 'function') {
+      try {
+        const millis = timestamp.toMillis();
+        return Number.isFinite(millis) ? millis : 0;
+      } catch {
+        return 0;
+      }
+    }
+    const seconds = timestamp.seconds ?? timestamp._seconds;
+    return typeof seconds === 'number' && Number.isFinite(seconds) ? seconds * 1000 : 0;
+  }
+  return 0;
+}
+
 export function isQualifyingCefrSession(params: {
   durationSeconds: number;
   learnerWords: number;
   userTurns?: number;
 }): boolean {
-  if (params.durationSeconds >= MIN_CEFR_SESSION_SECONDS && params.learnerWords >= 25) {
-    return true;
-  }
-  if (params.learnerWords >= MIN_CEFR_SESSION_WORDS && (params.userTurns ?? 3) >= 3) {
-    return true;
-  }
-  return false;
+  // Require real turn-count evidence; never infer three turns from the presence of words.
+  if ((params.userTurns ?? 0) < 3 || params.learnerWords < 25) return false;
+  return (
+    params.durationSeconds >= MIN_CEFR_SESSION_SECONDS ||
+    params.learnerWords >= MIN_CEFR_SESSION_WORDS
+  );
 }
 
 export interface CefrReadinessEvaluation {
@@ -78,16 +107,42 @@ export function evaluateMultiSessionCefr(
   const speakingScores: number[] = [];
   const grammarScores: number[] = [];
 
-  for (const s of sessions) {
+  // Firestore queries and merged local caches do not guarantee chronological order.
+  const orderedSessions = [...sessions].sort(
+    (a, b) => getTimestampMillis(b.createdAt) - getTimestampMillis(a.createdAt),
+  );
+
+  for (const s of orderedSessions) {
     if (s.status !== 'completed') continue;
     const analysis = parseSessionAnalysis(s.analysisJson);
     if (!analysis) continue;
 
+    const recordedTurns =
+      typeof analysis.userTurns === 'number' && Number.isFinite(analysis.userTurns)
+        ? Math.max(0, Math.floor(analysis.userTurns))
+        : 0;
     const learnerWords =
-      typeof analysis.learnerWords === 'number'
-        ? analysis.learnerWords
-        : Math.round((analysis.avgWordsPerTurn || 0) * Math.max(1, analysis.userTurns ?? 1));
-    const userTurns = analysis.userTurns ?? (learnerWords > 0 ? 3 : 0);
+      typeof analysis.learnerWords === 'number' && Number.isFinite(analysis.learnerWords)
+        ? Math.max(0, Math.floor(analysis.learnerWords))
+        : typeof analysis.avgWordsPerTurn === 'number' &&
+            Number.isFinite(analysis.avgWordsPerTurn) &&
+            recordedTurns > 0
+          ? Math.max(0, Math.floor(analysis.avgWordsPerTurn * recordedTurns))
+          : 0;
+
+    const qualifies = isQualifyingCefrSession({
+      durationSeconds: Math.max(0, s.durationSeconds || 0),
+      learnerWords,
+      userTurns: recordedTurns,
+    });
+
+    if (!qualifies) continue;
+
+    qualifyingSessions += 1;
+    totalSeconds += Math.max(0, s.durationSeconds || 0);
+    totalWords += learnerWords;
+    weightedSignals.push(levelToIndex(analysis.estimatedLevel));
+    recentSignals.push(analysis.estimatedLevel);
 
     const spScore =
       typeof analysis.speakingEstimatePct === 'number'
@@ -97,22 +152,8 @@ export function evaluateMultiSessionCefr(
       typeof analysis.grammarEstimatePct === 'number'
         ? analysis.grammarEstimatePct
         : analysis.accuracyScore;
-    speakingScores.push(Math.max(0, Math.min(100, spScore)));
-    grammarScores.push(Math.max(0, Math.min(100, grScore)));
-
-    const qualifies = isQualifyingCefrSession({
-      durationSeconds: s.durationSeconds || 0,
-      learnerWords,
-      userTurns,
-    });
-
-    if (qualifies) {
-      qualifyingSessions += 1;
-      totalSeconds += Math.max(0, s.durationSeconds || 0);
-      totalWords += Math.max(0, learnerWords);
-      weightedSignals.push(levelToIndex(analysis.estimatedLevel));
-      recentSignals.push(analysis.estimatedLevel);
-    }
+    if (Number.isFinite(spScore)) speakingScores.push(Math.max(0, Math.min(100, spScore)));
+    if (Number.isFinite(grScore)) grammarScores.push(Math.max(0, Math.min(100, grScore)));
   }
 
   const totalEvidenceMinutes = Math.round(totalSeconds / 60);
@@ -123,7 +164,7 @@ export function evaluateMultiSessionCefr(
 
   let demonstratedLevel: CefrLevel | null = null;
   if (hasEnough && weightedSignals.length > 0) {
-    // Use conservative median over the latest up to 8 qualifying sessions so one outlier never skews level.
+    // Signals are newest-first; use the median of the latest up to 8 qualifying sessions.
     const window = weightedSignals.slice(0, 8).sort((a, b) => a - b);
     const mid = Math.floor((window.length - 1) / 2);
     demonstratedLevel = indexToLevel(window[mid]);
