@@ -430,8 +430,8 @@ export async function analyzeSessionWithGemini(
   const computedAvgWords =
     userTurns.length > 0 ? Math.round((userWords / userTurns.length) * 10) / 10 : 0;
   const sessionSignalSufficient =
-    (input.durationSeconds >= 180 && userWords >= 25) ||
-    (userWords >= 60 && userTurns.length >= 3);
+    userTurns.length >= 3 &&
+    ((input.durationSeconds >= 180 && userWords >= 25) || userWords >= 60);
 
   const formattedTranscript = input.transcript
     .map((m) => `${m.role === 'user' ? 'LEARNER' : 'COACH'}: ${m.text.trim()}`)
