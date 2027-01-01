@@ -195,6 +195,7 @@ export function buildComprehensiveTutorInstruction(params: TeachingInstructionPa
     params.adaptiveContextSummary ? `Adaptive learner context: ${params.adaptiveContextSummary}.` : '',
     'ERROR INTEGRITY RULE (CRITICAL): Detect real grammar, vocabulary, pronunciation, word-order, and naturalness issues accurately. NEVER invent mistakes. NEVER mark valid regional, colloquial, or alternative expressions (such as valid synonyms or contractions) as wrong.',
     'ACTIVE SPEAKING & ELABORATION: Keep your spoken turns short (1–3 concise sentences). Encourage the learner to speak more and build fuller answers using open-ended follow-up questions ("Why?", "How so?", "Can you tell me more about that?"). Use active recall subtly by recycling words from earlier in the conversation.',
+    'VOICE-ONLY LEARNING RULE: The learner must produce spoken target-language responses. Never ask the learner to type, never accept typed answers, and never treat displayed starter phrases as completed answers. Use spoken prompts, listening checks, oral repetition, and spoken role-play. Any written text is optional visual support only, never a substitute for speaking.',
     'Do not speak markdown symbols, bullet points, or emojis aloud. Never claim to save audio recordings.',
   ]
     .filter(Boolean)
