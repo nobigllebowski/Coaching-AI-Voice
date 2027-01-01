@@ -5,6 +5,7 @@ import {
   getActivityModeGuidance,
   getCorrectionModeGuidance,
   getImmersionProfile,
+  filterTranscriptOnlyAssessments,
 } from './teachingEngine.ts';
 
 const baseParams = {
@@ -65,4 +66,34 @@ test('session prompt carries the selected topic and learner objective', () => {
   assert.match(prompt, /At the airport/);
   assert.match(prompt, /Check in for a flight/);
   assert.match(prompt, /Ask for help and understand directions/);
+});
+
+test('text-only post-session analysis never persists pronunciation judgments', () => {
+  const assessment = {
+    errors: [
+      { category: 'grammar' },
+      { category: 'pronunciation' },
+      { category: 'naturalness' },
+    ],
+    skillUpdates: [
+      { domain: 'grammar' },
+      { domain: 'pronunciation' },
+      { domain: 'speaking' },
+    ],
+  };
+
+  const filtered = filterTranscriptOnlyAssessments(assessment, true);
+  assert.deepEqual(filtered.errors.map((item) => item.category), ['grammar', 'naturalness']);
+  assert.deepEqual(filtered.skillUpdates.map((item) => item.domain), ['grammar', 'speaking']);
+});
+
+test('low-signal sessions do not change persistent grammar skill estimates', () => {
+  const assessment = {
+    errors: [{ category: 'grammar' }],
+    skillUpdates: [{ domain: 'grammar' }, { domain: 'speaking' }],
+  };
+
+  const filtered = filterTranscriptOnlyAssessments(assessment, false);
+  assert.deepEqual(filtered.errors.map((item) => item.category), ['grammar']);
+  assert.deepEqual(filtered.skillUpdates.map((item) => item.domain), ['speaking']);
 });
