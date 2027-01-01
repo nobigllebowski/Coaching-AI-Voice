@@ -3,7 +3,7 @@ FROM node:22-slim
 WORKDIR /app
 
 # Install production + build dependencies deterministically
-COPY package.json bun.lock* package-lock.json* ./
+COPY package.json ./
 RUN npm install --no-audit --no-fund
 
 # Copy application source
