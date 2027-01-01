@@ -5,7 +5,7 @@ import {
   getActivityModeGuidance,
   getCorrectionModeGuidance,
   getImmersionProfile,
-} from '../../server/teachingEngine.ts';
+} from './teachingEngine.ts';
 
 const baseParams = {
   languageCode: 'en',
