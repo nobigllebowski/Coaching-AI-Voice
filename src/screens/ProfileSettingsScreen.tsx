@@ -491,8 +491,9 @@ export function ProfileSettingsScreen({
               <input
                 type="checkbox"
                 checked={storeAudioRecordings}
-                onChange={(e) => setStoreAudioRecordings(e.target.checked)}
-                className="w-5 h-5 mt-0.5 accent-slate-900 dark:accent-slate-100 shrink-0"
+                disabled
+                aria-label={t.profile.storeAudio}
+                className="w-5 h-5 mt-0.5 accent-slate-900 dark:accent-slate-100 shrink-0 opacity-50"
               />
             </label>
 
